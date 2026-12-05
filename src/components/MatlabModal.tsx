@@ -19,6 +19,7 @@ import {
   ZoomIn,
   CheckCircle2,
   Maximize2,
+  Keyboard,
 } from 'lucide-react';
 
 interface MatlabModalProps {
@@ -64,6 +65,7 @@ export const MatlabModal: React.FC<MatlabModalProps> = ({
   const [vdaPlotView, setVdaPlotView] = useState<'smooth' | 'hazard' | 'cdf' | 'rel' | 'density'>('smooth');
   const [aecPlotView, setAecPlotView] = useState<'smooth' | 'hazard' | 'cdf' | 'rel' | 'density'>('smooth');
   const [isZoomed, setIsZoomed] = useState(false);
+  const [scriptInputType, setScriptInputType] = useState<'dynamic' | 'static'>('dynamic');
 
   // Format empirical raw data for MATLAB vectors
   const dataVectorString = useMemo(() => {
@@ -216,6 +218,138 @@ Theta_m=(r(1)/2)*(xn^2-x1^2)+(a1/3)*(xn^3-x1^3)+(a2/4)*(xn^4-x1^4)+(a3/5)*(xn^5-
 `;
   }, [dataVectorString, standard, presetId]);
 
+  // Exact Program from Mohammed Lamine Moussaoui's Dynamic Data Entry PDF
+  const moussaouiDynamicScript = useMemo(() => {
+    return `clc;
+close all;
+clear all;
+% This Program has been Developed by Mohammed Lamine MOUSSAOUI
+% Failure Analysis of a Mechanism 
+% A Five Order Polynomial is used in the Nonlinear Regression Process
+format short;
+No=${dataVectorString.totalNo} ;
+Ns(1)=No ;
+R(1)=Ns(1)/No ;
+f(1)=0 ;
+Lambda(1)=0 ;
+n=input(' Data length :');
+display(' Failures Data Input ');
+display(' Time(hours) :')
+for i=1:n 
+ x(i)=input(' ') ;
+end
+display(' Failures:')
+for j=1:n
+ Nsdx(j)=input(' ') ; 
+end
+for i=2:n
+Deltax(i)=x(i)-x(i-1);
+end
+for i=2:n
+Ns(i)= Ns(i-1)-Nsdx(i-1) ;
+R(i)=Ns(i)/No ;
+F(i)=1-R(i);
+Nodx=No*Deltax(i);
+f(i)=Nsdx(i-1)/Nodx ;
+Lambda(i)=f(i)/R(i) ;
+xh(i-1)=x(i) ;
+fh(i-1)=f(i) ;
+Lambdah(i-1)=Lambda(i);
+end
+x
+Ns
+R
+f
+Lambda
+plot(x,R)
+title('Reliabilities R(x)')
+xlabel('x')
+ylabel('R')
+pause
+plot(x,F)
+title('Cumulative Distribution Function F(x) : Failure Probabilities')
+xlabel('x')
+ylabel('F')
+%pause
+plot(xh,fh,'+',xh,fh)
+title('Density function f(x)')
+xlabel('x')
+ylabel('f(x)')
+pause
+plot(x,Lambda)
+title('Failure Rate Lambda(x)')
+xlabel('x')
+ylabel('Lamda')
+pause
+np=n-1;
+for i=1:np
+xi1=xh(i) ;
+xi2=xi1*xi1 ;
+xi3=xi1*xi2 ;
+xi4=xi2*xi2 ;
+xi5=xi2*xi3 ;
+Phi1(i)=1 ;
+Phi2(i)=xi1 ;
+Phi3(i)=xi2 ;
+Phi4(i)=xi3 ;
+Phi5(i)=xi4 ;
+Phi6(i)=xi5 ; 
+end
+Phit=[ Phi1 ; Phi2 ; Phi3 ; Phi4 ; Phi5 ; Phi6 ] ;
+Phi=Phit' ;
+A=Phit*Phi;
+Y=fh ;
+B=Phit*Y' ;
+r=A\\B ;
+a1=r(2) ;
+a2=r(3) ;
+a3=r(4) ;
+a4=r(5) ;
+a5=r(6) ;
+for i=1:np
+xi1=xh(i) ;
+xi2=xi1*xi1 ;
+xi3=xi1*xi2 ;
+xi4=xi2*xi2 ;
+xi5=xi2*xi3 ;
+fregression(i)= r(1)+ a1*xi1 + a2*xi2 + a3*xi3+ a4*xi4+ a5*xi5; 
+Epsilon(i)=fh(i)-fregression(i) ;
+end
+n1=length(x)
+n2=length(fregression)
+Epsilon
+plot(xh,fregression) ;
+xlabel('x')
+ylabel('Density Function fs(x)')
+title('Regression fs(x)')
+%pause
+nx=10*np ;
+xdeb=x(1);
+xfin=x(n);
+pas=(xfin-xdeb)/(nx-1) ;
+x0=xdeb-pas ;
+for i=1:nx
+xi1=x0+pas ;
+xi2=xi1*xi1 ;
+xi3=xi1*xi2 ;
+xi4=xi2*xi2 ;
+xi5=xi2*xi3 ;
+smoothregression(i)= r(1)+ a1*xi1 + a2*xi2 + a3*xi3+ a4*xi4+ a5*xi5;
+xs(i)=xi1 ;
+x0=xi1 ;
+end
+plot(xs,smoothregression) ;
+xlabel('x')
+ylabel('Density Function fsmooth(x)')
+legend('Smooth Regression fs(x)')
+title('Failure Analysis of the Mechanism ')
+x1=x(1);
+xn=x(n);
+display(' Mean Time Between Failures MTBF = integral{x*f(x)*dx}')
+Theta_m=(r(1)/2)*(xn^2-x1^2)+(a1/3)*(xn^3-x1^3)+(a2/4)*(xn^4-x1^4)+(a3/5)*(xn^5-x1^5)+(a4/6)*(xn^6-x1^6)+(a5/7)*(xn^7-x1^7)
+`;
+  }, [dataVectorString.totalNo]);
+
   // Extended Toolbox Script
   const toolboxScript = useMemo(() => {
     const compWeights = result.mixtureComponents
@@ -294,7 +428,9 @@ grid on; title('4. Residual Errors Epsilon(i) = fh - fregression'); xlabel('x');
 `;
   }, [dataVectorString, result, unit]);
 
-  const activeCodeContent = activeTab === 'moussaoui' ? moussaouiScript : toolboxScript;
+  const selectedMoussaouiScript =
+    scriptInputType === 'dynamic' ? moussaouiDynamicScript : moussaouiScript;
+  const activeCodeContent = activeTab === 'moussaoui' ? selectedMoussaouiScript : toolboxScript;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(activeCodeContent);
@@ -305,16 +441,20 @@ grid on; title('4. Residual Errors Epsilon(i) = fh - fregression'); xlabel('x');
   const handleDownload = () => {
     let filename = 'automotive_reliability_toolbox.m';
     if (activeTab === 'moussaoui') {
-      const isVda = presetId === 'turbo_bearing' || (standard && standard.includes('VDA'));
-      const isAec = presetId === 'lidar_diode' || (standard && standard.includes('AEC'));
-      const isFmvss = presetId === 'braking_actuator' || (standard && standard.includes('FMVSS'));
-      filename = isVda
-        ? 'moussaoui_poly5_density_VDA.m'
-        : isAec
-        ? 'moussaoui_poly5_density_AEC.m'
-        : isFmvss
-        ? 'moussaoui_poly5_density_FMVSS.m'
-        : 'moussaoui_poly5_density_AQG.m';
+      if (scriptInputType === 'dynamic') {
+        filename = 'moussaoui_dynamic_keyboard_entry.m';
+      } else {
+        const isVda = presetId === 'turbo_bearing' || (standard && standard.includes('VDA'));
+        const isAec = presetId === 'lidar_diode' || (standard && standard.includes('AEC'));
+        const isFmvss = presetId === 'braking_actuator' || (standard && standard.includes('FMVSS'));
+        filename = isVda
+          ? 'moussaoui_poly5_density_VDA.m'
+          : isAec
+          ? 'moussaoui_poly5_density_AEC.m'
+          : isFmvss
+          ? 'moussaoui_poly5_density_FMVSS.m'
+          : 'moussaoui_poly5_density_AQG.m';
+      }
     }
     const blob = new Blob([activeCodeContent], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -1109,6 +1249,16 @@ grid on; title('4. Residual Errors Epsilon(i) = fh - fregression'); xlabel('x');
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <a
+                    href="/assets/aistudio/Dynamic_Data_Entry_6bcf2148.pdf"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition bg-amber-500 hover:bg-amber-600 text-slate-950 border-amber-600 shadow-2xs"
+                    title="View Mohammed Lamine MOUSSAOUI Dynamic Data Entry PDF"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Dynamic Data Entry PDF</span>
+                  </a>
+                  <a
                     href="/assets/aistudio/moussaoui_poly5_density_VDA_de9d3f2c.pdf"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -1167,9 +1317,49 @@ grid on; title('4. Residual Errors Epsilon(i) = fh - fregression'); xlabel('x');
                 </div>
               </div>
 
+              {/* Script Type Selector (Dynamic Keyboard CLI vs Pre-populated Vectors) */}
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-100 p-2.5 rounded-xl border border-slate-200">
+                <div className="flex items-center space-x-2">
+                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+                    MATLAB Script Format:
+                  </span>
+                  <button
+                    onClick={() => setScriptInputType('dynamic')}
+                    className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                      scriptInputType === 'dynamic'
+                        ? 'bg-amber-600 text-white shadow-xs'
+                        : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200'
+                    }`}
+                  >
+                    <Keyboard className="w-3.5 h-3.5 text-amber-200" />
+                    <span>Dynamic Keyboard Input (input() CLI)</span>
+                    <span className="text-[10px] bg-amber-800 text-amber-100 px-1.5 py-0.2 rounded font-mono">
+                      Dynamic_Data_Entry.pdf
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => setScriptInputType('static')}
+                    className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                      scriptInputType === 'static'
+                        ? 'bg-amber-600 text-white shadow-xs'
+                        : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200'
+                    }`}
+                  >
+                    <FileCode className="w-3.5 h-3.5" />
+                    <span>Pre-populated Vectors (x = [...], Nsdx = [...])</span>
+                  </button>
+                </div>
+
+                <div className="text-[11px] text-slate-500 font-mono">
+                  {scriptInputType === 'dynamic'
+                    ? 'Interactive CLI prompts for n, x(i), and Nsdx(j)'
+                    : 'Static empirical array batch execution'}
+                </div>
+              </div>
+
               <div className="bg-slate-900 rounded-xl p-4 overflow-x-auto shadow-inner text-xs font-mono text-slate-200 leading-relaxed border border-slate-800">
                 <pre className="whitespace-pre selection:bg-amber-500 selection:text-slate-950">
-                  {moussaouiScript}
+                  {scriptInputType === 'dynamic' ? moussaouiDynamicScript : moussaouiScript}
                 </pre>
               </div>
             </div>
@@ -1301,10 +1491,25 @@ grid on; title('4. Residual Errors Epsilon(i) = fh - fregression'); xlabel('x');
                   <h5 className="font-bold text-slate-900">Step 2: Run in MATLAB / Octave</h5>
                   <p className="text-slate-600">Open MATLAB or Octave and type in the Command Window:</p>
                   <div className="bg-slate-900 text-amber-400 p-2.5 rounded-lg font-mono text-xs">
-                    &gt;&gt; run moussaoui_poly5_density.m
+                    &gt;&gt; run moussaoui_dynamic_keyboard_entry.m
                   </div>
+                  <p className="text-slate-600 text-xs mt-2">
+                    <b>Dynamic Keyboard Input:</b> MATLAB will interactively prompt on the Command Window:
+                  </p>
+                  <pre className="bg-slate-950 text-slate-300 p-2.5 rounded text-[11px] font-mono leading-relaxed">
+{`>> Data length : 13
+Failures Data Input 
+Time(hours) :
+ 18000
+ 27000
+ ...
+Failures:
+ 2
+ 4
+ ...`}
+                  </pre>
                   <p className="text-slate-500 text-[11px]">
-                    Press any key when prompted by <code className="font-mono">pause</code> to cycle through the Reliabilities $R(x)$, Failure Probabilities $F(x)$, Density $f(x)$, and Hazard Rate $\Lambda(x)$ plots!
+                    Press any key when prompted by <code className="font-mono">pause</code> to cycle through Reliabilities $R(x)$, Cumulative Failure Probabilities $F(x)$, Density $f(x)$, and Hazard Rate $\Lambda(x)$!
                   </p>
                 </div>
               </div>

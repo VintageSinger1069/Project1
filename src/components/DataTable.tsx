@@ -9,7 +9,9 @@ import {
   Check,
   AlertCircle,
   Sparkles,
+  Keyboard,
 } from 'lucide-react';
+import { DynamicKeyboardModal } from './DynamicKeyboardModal';
 
 interface DataTableProps {
   data: FailureDataPoint[];
@@ -25,6 +27,7 @@ export const DataTable: React.FC<DataTableProps> = ({
   onUnitChange,
 }) => {
   const [showPasteModal, setShowPasteModal] = useState(false);
+  const [showDynamicKeyboardModal, setShowDynamicKeyboardModal] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [pasteError, setPasteError] = useState<string | null>(null);
 
@@ -151,6 +154,18 @@ export const DataTable: React.FC<DataTableProps> = ({
             <option value="miles">Miles (mi)</option>
             <option value="megarevs">Mega-Revolutions</option>
           </select>
+
+          <button
+            onClick={() => setShowDynamicKeyboardModal(true)}
+            className="flex items-center space-x-1.5 text-xs px-2.5 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 rounded-md font-semibold transition shadow-2xs"
+            title="Interactive dynamic keyboard data entry (Mohammed Lamine Moussaoui MATLAB CLI)"
+          >
+            <Keyboard className="w-3.5 h-3.5 text-amber-700" />
+            <span>Dynamic Keyboard</span>
+            <span className="text-[10px] bg-amber-200 text-amber-800 px-1 py-0.2 rounded font-mono font-bold">
+              CLI
+            </span>
+          </button>
 
           <button
             onClick={() => setShowPasteModal(true)}
@@ -314,6 +329,14 @@ export const DataTable: React.FC<DataTableProps> = ({
           </div>
         </div>
       )}
+
+      {/* Dynamic Keyboard Data Entry Modal (Mohammed Lamine Moussaoui CLI) */}
+      <DynamicKeyboardModal
+        isOpen={showDynamicKeyboardModal}
+        onClose={() => setShowDynamicKeyboardModal(false)}
+        onApplyData={(pts) => onChange(pts)}
+        currentUnit={unit}
+      />
     </div>
   );
 };

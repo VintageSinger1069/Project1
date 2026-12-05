@@ -18,6 +18,7 @@ import { MathFormula } from './components/MathFormula';
 import { MissionCalculator } from './components/MissionCalculator';
 import { ExportModal } from './components/ExportModal';
 import { MatlabModal } from './components/MatlabModal';
+import { MusicPlayer } from './components/MusicPlayer';
 
 import {
   Activity,
@@ -126,7 +127,9 @@ export default function App() {
             </div>
 
             {/* Actions */}
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <MusicPlayer regressionResult={regressionResult} unit={unit} />
+
               <button
                 onClick={() => {
                   setMatlabModalTab('figures');
